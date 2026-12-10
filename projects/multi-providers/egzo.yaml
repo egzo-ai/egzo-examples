@@ -1,0 +1,35 @@
+# Claude Code, OpenCode and Codex on one workspace, each with the egress profile of its own provider. See README.md.
+# To push, or clone a private repository, add `github: env/GITHUB_TOKEN` to the services of each profile that needs it.
+secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
+
+egress:
+  claude:                       # everything not allowed here is denied
+    allow: [github.com]         # the clone of a public repository
+    services:
+      claude: { credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+  opencode:
+    allow: [github.com, models.opencode.ai]       # the clone, and OpenCode's model list
+    services:
+      opencode: env/OPENCODE_API_KEY              # the key of an OpenCode Go (or Console) workspace
+  codex:
+    allow: [github.com]
+    services:
+      chatgpt: { credential: { method: oauth } }  # a ChatGPT sign-in: Codex's own screen, Sign in with Device Code
+
+workspaces:
+  repo:
+    git: { url: "https://github.com/egzo-ai/egzo.git" }   # your own repository here
+
+agents:
+  claude:
+    harness: claude-code
+    egress: claude
+    workspaces: [repo]
+  opencode:
+    harness: opencode
+    egress: opencode
+    workspaces: [repo]
+  codex:
+    harness: codex
+    egress: codex
+    workspaces: [repo]

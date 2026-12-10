@@ -1,0 +1,29 @@
+# The versions are pinned in the files (the image tags of each hub/*/compose.yaml, the actions by commit) and kept current
+# here, one pull request a week per group, which the check workflow then runs on. A release is only proposed once it is a few
+# days old, so one that is pulled soon after it is published (a hijacked package) is not.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The hub, Dex. Caddy of caddy-dex-github is built on the machine from the versions in its compose.yaml, never pulled:
+  # Dependabot cannot see it.
+  - package-ecosystem: docker-compose
+    directories: [/hub/*]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: egzo-hub-caddy
+    groups:
+      hub:
+        patterns: ['*']

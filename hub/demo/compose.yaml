@@ -1,0 +1,23 @@
+# The hub on this machine, to try it: a password you know, plain http, and a project of this machine linked to it. Not for
+# a team: see ../caddy-dex-github. See README.md.
+#
+#   cp .env.example .env
+#   docker compose up -d
+#   open http://localhost:8080 and sign in as admin
+name: egzo-hub-demo
+
+services:
+  hub:
+    image: ghcr.io/egzo-ai/egzo-hub:0.18.0
+    restart: unless-stopped
+    ports:
+      - "8080:8080"             # on every address of this machine: the projects' links reach it from their containers
+    environment:
+      EGZO_PUBLIC_URL: http://localhost:8080
+      EGZO_LINK_URL: ${EGZO_LINK_URL:?set EGZO_LINK_URL in .env}
+      EGZO_ADMIN_PASSWORD: ${EGZO_ADMIN_PASSWORD:?set EGZO_ADMIN_PASSWORD in .env}
+    volumes:
+      - hub-data:/data
+
+volumes:
+  hub-data:

@@ -1,0 +1,21 @@
+# One Claude Code agent, on a clone of egzo's own repository. See README.md.
+secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
+
+# hub: http://172.17.0.1:8080               # ../../hub/demo: uncomment to link this project to it (rootless Podman:
+                                            # http://host.containers.internal:8080)
+
+egress:
+  default:                      # everything not allowed here is denied
+    allow: [github.com]         # the clone of a public repository
+    services:
+      claude: { credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+      # github: env/GITHUB_TOKEN                  # to clone a private repository or push: a GitHub token, in .env
+
+workspaces:
+  repo:
+    git: { url: "https://github.com/egzo-ai/egzo.git" }   # your own repository here
+
+agents:
+  claude:
+    harness: claude-code
+    workspaces: [repo]

@@ -1,0 +1,24 @@
+# A Claude Code agent that runs Docker in its own sandbox. It needs sysbox as the engine's default runtime: see README.md.
+secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
+
+egress:
+  default:                      # everything not allowed here is denied
+    allow:
+      - github.com              # the clone of a public repository
+      - registry-1.docker.io    # Docker Hub, for the images the agent pulls: the registry,
+      - auth.docker.io          # its tokens,
+      - production.cloudflare.docker.com   # and the image layers
+    services:
+      claude: { credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+      # github: env/GITHUB_TOKEN                  # to clone a private repository or push: a GitHub token, in .env
+
+workspaces:
+  repo:
+    git: { url: "https://github.com/egzo-ai/egzo.git" }   # your own repository here
+
+agents:
+  docker:
+    harness: claude-code
+    image: ghcr.io/egzo-ai/egzo-harness-claude-code-docker:latest   # Claude Code with Docker inside
+    drop_capabilities: false    # sudo works, so the image can start the Docker daemon: safe under sysbox only
+    workspaces: [repo]

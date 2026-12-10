@@ -1,0 +1,44 @@
+# Keeps the examples working: every project file passes `egzo project check` with the latest egzo release, and every hub's
+# compose.yaml passes `docker compose config`. On pull requests (Dependabot's included) and nightly, so a new release that
+# breaks an example is known the next morning.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install egzo (the latest release)
+        run: |
+          curl -fsSL https://github.com/egzo-ai/egzo/releases/latest/download/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: egzo version
+      # `project check` reads every secret a project names, and a hub's compose.yaml refuses to start without the values it
+      # needs. CI has none: each .env is the example's, with a value for each line, so a check fails on what the file says,
+      # not on a missing value.
+      - name: egzo project check
+        run: |
+          for dir in projects/*/; do
+            echo "::group::$dir"
+            sed "s/^\([A-Z_]*\)=.*/\1=$(openssl rand -hex 32)/" "$dir/.env.example" > "$dir/.env"
+            (cd "$dir" && egzo project check)
+            echo "::endgroup::"
+          done
+      - name: docker compose config
+        run: |
+          for dir in hub/*/; do
+            echo "::group::$dir"
+            sed "s/^\([A-Z_]*\)=.*/\1=$(openssl rand -hex 32)/" "$dir/.env.example" > "$dir/.env"
+            docker compose --project-directory "$dir" config --quiet
+            echo "::endgroup::"
+          done
