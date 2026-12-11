@@ -1,0 +1,15 @@
+#!/bin/sh
+# A stand-in for the OpenCode TUI and its server: the chat is played by the scripted AHP server, so there is nothing to run. egzo's setup
+# calls `opencode service start` and `opencode api POST /api/session`, then the TUI on the main session; the first two write the ready file
+# `egzo agent run` waits for, and the TUI just waits.
+mkdir -p "$HOME/.egzo" 2>/dev/null || true
+case "$1" in
+service | api)
+	: >"$HOME/.egzo/opencode-ready"
+	exit 0
+	;;
+*)
+	printf 'scripted agent: the chat is in the hub\n'
+	sleep 2147483
+	;;
+esac
