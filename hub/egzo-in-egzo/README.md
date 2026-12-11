@@ -11,6 +11,8 @@ What you get, on the sandbox's `:8080`:
 - two templates whose agents are a stand-in TUI: no model, no credential, no network, so nothing costs a model call.
   `coder` answers a line or two and reports `working`/`idle` to egzo, so the hub's status feed and agent pill move;
   `shell` is a small shell;
+- a template with the hub's **Rich UI** chat, `scripted`, whose turns are played by a scripted AHP server: no model, no
+  credential, no network either;
 - a directory workspace `notes`, with two files, for the Files page.
 
 ## What the sandbox needs
@@ -36,13 +38,45 @@ It prints the two addresses. Open `http://localhost:8080` from a shell of the sa
 your browser: the agent asks egzo to `expose` its `web` port, and the address it gets works for anyone signed in to the
 hub that runs the sandbox.
 
-Then look around: **Agents** has the two templates and a **Spawn agent** dialog; an agent's page has **Attach** /
+Then look around: **Agents** has the templates and a **Spawn agent** dialog; an agent's page has **Attach** /
 **Go to terminal**, and the terminal opens in the sidebar and stays while you browse; **Files** shows `notes`;
 **Graph**, **Network**, **Members** and **Advanced** are there too. In the `coder` terminal, type `help`, `count`, or
 `what time is it`.
 
-**Rich UI** is off for these agents: it needs AHP, which only the OpenCode and Claude Code harnesses have, and those need
-a model credential and the internet, which this demo deliberately avoids.
+## The Rich UI chat
+
+The `scripted` template is a **fake harness**: in place of OpenCode it runs a **scripted AHP server**, so the hub's chat has
+an agent to show with nothing behind it. Spawn it with **Rich UI** (the spawn dialog's checkbox, or
+`egzo agent spawn scripted NAME --ahp`), open its page and type: the turn thinks, calls one tool and answers in Markdown
+with a code block, with the tokens it "used". A prompt saying `wait` runs until you stop it, one saying `fail` ends in an
+error, and one saying `test` runs a shell command.
+
+Everything is in `scripted/`, and `setup.sh` builds it:
+
+- `main.go` is the scripted AHP server of egzo's own e2e tests (`hub/e2e/server/ahp.go`), standalone. It speaks AHP's
+  JSON-RPC on stdin and stdout, one message a line, which is what `egzo agent ahp` relays between the hub and the harness in
+  the container. It plays the turns the prompt asks for, and takes the main session egzo named from `~/.egzo/ahp.json`.
+- `egzo` is a wrapper: the image's real binary moves to `egzo-real`, and `agent ahp` runs `fake-ahp` while everything else
+  runs the real egzo — so the agent starts, and its status and terminal work as for any agent.
+- `opencode` stands in for the TUI and its server: egzo's setup calls it (`service start`, `api POST /api/session`) and
+  starts the TUI on the main session. The stand-in writes the ready file `egzo agent run` waits for, takes the terminal into
+  raw mode and prints the `·` it looks for (that is what makes egzo call the agent ready), says `egzo state idle` as a
+  harness's plugin would — without it the hub shows the agent as `starting` for ever — and then waits.
+- `Dockerfile` builds `fake-ahp` from `main.go` and puts the three into the stock OpenCode harness image. The first build
+  pulls that image and Go's.
+
+The agent's terminal waits: there is nothing behind it but the chat. `scripted/main.go` is egzo's own code, AGPL-3.0-only;
+the rest of this repository is 0BSD.
+
+Two things it needs from what is around it:
+
+- **the harness image's egzo must be the same build as the CLI and the project's sidecars.** Against another release the chat
+  connects and stays on "Connecting" for ever, and says nothing. `dev` is a build of your own (`make images` in egzo), which
+  is what `EGZO_HARNESS_IMAGE` defaults to; name a release to run one.
+- a task handed at spawn (the dialog's, or `-m`) does nothing here: it arrives as `egzo agent ahp --prompt`, which this
+  harness does not take. Spawn it without one and type in the chat.
+
+Real harnesses cannot communicate because the proxy inside egzo cannot be chained to a proxy itself. It is better to use fake harnesses for now inside egzo.
 
 ## The two addresses
 
@@ -85,4 +119,5 @@ nothing answers on `:8080`). `make hub-web-test` (Vitest) and `make hub-test` (G
 | `setup.sh`, `down.sh` | the recipe: the harness image, the hub, the project |
 | `compose.yaml`, `.env.example` | the hub, when it runs as the image (`dev` by default; set a release tag there to run one) |
 | `harness/` | the stand-in agent image (`Dockerfile`, `demo-tui`) |
+| `scripted/` | the scripted Rich UI agent: the AHP server (`main.go`), the `egzo` wrapper, the `opencode` stand-in, the image |
 | `demo/egzo.yaml` | the demo project, copied to `$DEMO` (default `/tmp/egzo-in-egzo/demo`) |
