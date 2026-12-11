@@ -51,22 +51,33 @@ need a model credential and the internet, which this demo deliberately avoids.
 
 ### A Docker runtime that drops cgroup limits
 
-An agent sandbox can have a *threaded* cgroup. Then the kernel refuses to enable the domain controllers (memory, cpu,
-pids) below it, and `runc` kills every container that asks for a limit, with
+The cgroup the sandbox runs in must be a plain domain cgroup. When it is a *threaded domain*, the kernel enables no
+memory, cpu or pids controller below it, and `runc` kills every container that asks for a limit, with
 
 ```
 cannot enter cgroupv2 "/sys/fs/cgroup/docker" with domain controllers -- it is in threaded mode
 ```
 
-egzo asks for limits on its own sidecars, so no container of the project would start. `setup.sh` handles it: it
-registers `/usr/local/bin/runc-nolimits` as Docker's default runtime (`daemon.json`), a wrapper that removes
-`.linux.resources` from the OCI spec before `runc` sees it. Containers then run without limits — which the VM around
-the agent already bounds.
+egzo asks for limits on its own sidecars, so no container of the project would start. Check it in one line:
 
-What to expect while it is on: agents show `docker/nolimits` as their runtime, memory reads `0KiB`, and a template's
-`resources:` do nothing. The real fix belongs one level up: the cgroup egzo gives the sandbox is threaded, so a hub
-that setups a Kata VM should put the sandbox in a domain cgroup, and `egzo system check` should name this instead of
-letting `project up` fail on a runc message.
+```sh
+cat /sys/fs/cgroup/cgroup.type      # domain: fine;  domain threaded: nothing nested can have a limit
+```
+
+Nothing inside the sandbox can repair it. The kernel keeps a threaded cgroup threaded, a child of it can only be
+`threaded` or `domain invalid` and takes no process, and its `cgroup.subtree_control` refuses a controller — so the
+usual fix for Docker in a container (create `/sys/fs/cgroup/init`, move the processes there, enable the controllers,
+which Kata also calls *cgroup v2 nesting*) cannot run either. The fix belongs where the VM is made: the container's
+cgroup has to be created as a domain cgroup in the guest. A Kata guest boots systemd
+(`systemd.unit=kata-containers.target` in its kernel command line); the first thing to look at is which cgroup manager
+its agent uses for the container, `cgroupfs` (Kata's default, which writes the cgroup itself) or `--systemd-cgroup`
+(systemd creates it as a transient scope).
+
+`setup.sh` works around it when it cannot be fixed from here: it registers `/usr/local/bin/runc-nolimits` as Docker's
+default runtime (`daemon.json`), a wrapper that removes `.linux.resources` from the OCI spec before `runc` sees it.
+Containers then run without limits — which the VM around the agent already bounds — at a cost: agents show
+`docker/nolimits` as their runtime, memory reads `0KiB`, and a template's `resources:` do nothing. `egzo system check`
+names nothing of this, which is why the failure shows up later, inside `project up`.
 
 ### The sandbox's proxy
 
