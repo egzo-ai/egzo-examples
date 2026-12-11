@@ -19,6 +19,8 @@ EGZO=${EGZO:-$(command -v egzo || true)}
 HUB_BINARY=${HUB_BINARY:-}
 # What the demo project names in `hub:`: a link runs in a container, where localhost is the link itself.
 LINK_URL=${LINK_URL:-http://172.17.0.1:$PORT}
+# The OpenCode harness image the scripted agent is built on: it must be the same egzo as the CLI and the sidecars (see README).
+HARNESS_IMAGE=${HARNESS_IMAGE:-ghcr.io/egzo-ai/egzo-harness-opencode:dev}
 # The CLI must not hand the link the sandbox's own proxy: the link dials the hub directly, and a proxy cannot reach
 # 172.17.0.1 (see README, "If the agent reaches the world through a proxy").
 PROXY_UNSET="HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy"
@@ -37,6 +39,12 @@ if ! docker image inspect egzo-demo-harness:dev >/dev/null 2>&1; then
 	cp "$EGZO" "$KIT/harness/egzo"
 	( cd "$KIT/harness" && docker build -q -t egzo-demo-harness:dev . >/dev/null )
 	rm -f "$KIT/harness/egzo"
+fi
+
+# The Rich UI needs a harness with an AHP server. This one is scripted: it plays turns, so the chat shows without a model or a network.
+if ! docker image inspect egzo-demo-scripted:dev >/dev/null 2>&1; then
+	say "building the scripted Rich UI agent (an AHP server that plays its turns: no model, no network)"
+	( cd "$KIT/scripted" && docker build -q -t egzo-demo-scripted:dev --build-arg HARNESS_IMAGE="$HARNESS_IMAGE" . >/dev/null )
 fi
 
 # --- The hub -------------------------------------------------------------------------------------------------------------
