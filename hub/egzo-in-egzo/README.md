@@ -59,14 +59,14 @@ Everything is in `scripted/`, and `setup.sh` builds it:
 - `egzo` is a wrapper: the image's real binary moves to `egzo-real`, and `agent ahp` runs `fake-ahp` while everything else
   runs the real egzo — so the agent starts, and its status and terminal work as for any agent.
 - `opencode` stands in for the TUI and its server: egzo's setup calls it (`service start`, `api POST /api/session`) and
-  starts the TUI on the main session; it writes the ready file `egzo agent run` waits for, then waits.
+  starts the TUI on the main session. The stand-in writes the ready file `egzo agent run` waits for, takes the terminal into
+  raw mode and prints the `·` it looks for (that is what makes egzo call the agent ready), says `egzo state idle` as a
+  harness's plugin would — without it the hub shows the agent as `starting` for ever — and then waits.
 - `Dockerfile` builds `fake-ahp` from `main.go` and puts the three into the stock OpenCode harness image. The first build
   pulls that image and Go's.
 
-`scripted/main.go` is egzo's own code, AGPL-3.0-only; the rest of this repository is 0BSD.
-
-The agent shows **starting** in the hub, and its terminal waits: the stand-in never reports ready, and there is nothing behind
-it but the chat. That is expected; the chat is the point.
+The agent's terminal waits: there is nothing behind it but the chat. `scripted/main.go` is egzo's own code, AGPL-3.0-only;
+the rest of this repository is 0BSD.
 
 Two things it needs from what is around it:
 
