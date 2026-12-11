@@ -1,0 +1,17 @@
+#!/bin/sh
+# runc for an agent sandbox whose cgroup is threaded: the kernel refuses to enable domain controllers
+# (memory, cpu, pids) under it, and any container started with a resource limit dies with
+#   cannot enter cgroupv2 "/sys/fs/cgroup/docker" with domain controllers -- it is in threaded mode
+# This wrapper drops the resource limits from the OCI spec before runc sees it, so containers start without
+# limits instead of failing. Nothing else changes: same runc, same namespaces, same sandbox.
+bundle=
+prev=
+for arg in "$@"; do
+	[ "$prev" = "--bundle" ] && bundle=$arg
+	prev=$arg
+done
+if [ -n "$bundle" ] && [ -f "$bundle/config.json" ]; then
+	jq 'del(.linux.resources)' "$bundle/config.json" > "$bundle/config.json.egzo-tmp" 2>/dev/null \
+		&& mv "$bundle/config.json.egzo-tmp" "$bundle/config.json"
+fi
+exec /usr/bin/runc "$@"

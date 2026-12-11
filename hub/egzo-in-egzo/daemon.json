@@ -1,0 +1,4 @@
+{
+  "runtimes": { "nolimits": { "path": "/usr/local/bin/runc-nolimits" } },
+  "default-runtime": "nolimits"
+}
