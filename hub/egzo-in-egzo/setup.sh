@@ -27,10 +27,38 @@ die() { echo "egzo-in-egzo: $*" >&2; exit 1; }
 
 [ -n "$EGZO" ] || die "no egzo on PATH: install it, or set EGZO=/path/to/egzo"
 
-# --- Docker, with the workaround for a threaded cgroup -------------------------------------------------------------------
+# --- Docker, and whether a container of it can have a resource limit ------------------------------------------------------
 docker info >/dev/null 2>&1 || die "no Docker daemon in this sandbox: see README.md, 'What the sandbox needs'"
-if [ "$(docker info --format '{{.DefaultRuntime}}')" != "nolimits" ]; then
-	say "cgroup: Docker cannot apply resource limits here; registering the runtime that drops them (needs sudo)"
+
+# cgroup v2 needs the controllers published on this agent's cgroup for a container of the daemon to have a limit, and they
+# can only be published while the root of that cgroup has no processes: docker:dind's step, which egzo's entrypoint does
+# before dockerd. An agent whose image predates it is still a plain domain until a container runs, so do it here, before any
+# container of this project. A threaded cgroup means a container already ran before the step; only a restart of the agent
+# starts a fresh one, and this falls back to a runtime that drops the limits so the demo runs anyway.
+limits=yes
+if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
+	kind=$(cat /sys/fs/cgroup/cgroup.type 2>/dev/null)
+	if [ "$kind" = "domain" ]; then
+		if ! grep -qw memory /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null; then
+			say "cgroup v2: publishing the controllers a container of the daemon needs (docker:dind's step)"
+			sudo install -d /sys/fs/cgroup/init 2>/dev/null || true
+			for pid in $(cat /sys/fs/cgroup/cgroup.procs); do
+				sudo sh -c "echo $pid > /sys/fs/cgroup/init/cgroup.procs" 2>/dev/null || true
+			done
+			for controller in $(cat /sys/fs/cgroup/cgroup.controllers); do
+				sudo sh -c "echo +$controller > /sys/fs/cgroup/cgroup.subtree_control" 2>/dev/null || true
+			done
+		fi
+		grep -qw memory /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || limits=no
+	else
+		say "cgroup v2: this agent's cgroup is $kind: a container of its daemon ran before the step that publishes the controllers"
+		say "  a restart of the agent starts a fresh cgroup; until then, this setup falls back to a runtime that drops the limits"
+		limits=no
+	fi
+fi
+
+if [ "$limits" = no ] && [ "$(docker info --format '{{.DefaultRuntime}}')" != "nolimits" ]; then
+	say "registering a runtime that drops the limits, so the demo runs anyway (needs sudo; see README, 'A threaded cgroup')"
 	sudo install -m 0755 "$KIT/runc-nolimits" /usr/local/bin/runc-nolimits
 	sudo install -m 0644 "$KIT/daemon.json" /etc/docker/daemon.json
 	sudo pkill -TERM dockerd || true
