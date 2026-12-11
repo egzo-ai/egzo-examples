@@ -1,8 +1,8 @@
 # egzo inside an agent sandbox
 
-The egzo hub, and a project linked to it, running **inside one egzo agent**. It is the [`hub/demo`](../demo) setup of
-a machine that is itself a sandbox: useful to try the hub without a second machine, to work on the hub's UI from an
-agent, or to give an agent its own hub to experiment with.
+The egzo hub, and a project linked to it, running **inside one egzo agent**. It is [`hub/demo`](../demo) on a machine
+that is itself a sandbox: useful to try the hub without a second machine, or to give an agent its own hub to
+experiment with.
 
 What you get, on the sandbox's `:8080`:
 
@@ -15,16 +15,13 @@ What you get, on the sandbox's `:8080`:
 
 ## What the sandbox needs
 
-This runs *inside* an agent, so the agent's own sandbox must allow Docker. egzo's own image does it with
-[`egzo-start-docker`](https://github.com/egzo-ai/egzo/blob/main/docs/images.md#docker-inside-an-agent):
+**Docker inside the agent.** The daemon runs in the agent's own container, which takes an engine whose runtime is sysbox
+or Kata. The recipe — `drop_capabilities: false`, the capabilities and security options the daemon needs, a home disk for
+its storage — is [Docker inside an agent](https://github.com/egzo-ai/egzo/blob/main/docs/images.md#docker-inside-an-agent),
+and egzo's `-docker` harness images have the daemon and `sudo`.
 
-- the template does not drop capabilities (`drop_capabilities: false`), so `sudo` works and a daemon can run in the
-  agent's container;
-- under Kata, the capabilities and security options the daemon needs, and a home disk;
-- a port it may expose, `web: 8080/http`, so people can reach the hub.
-
-The agent is given `docker` and `egzo` already. Without those, install them: this example's `setup.sh` only needs the
-`egzo` CLI, Docker, `curl`, `openssl` and `sudo`.
+The agent also needs `egzo` on its `PATH` (the harness images have it) and a port it may serve, `web: 8080/http`, so
+people can reach the hub.
 
 ## Quick start
 
@@ -35,69 +32,36 @@ cp .env.example .env        # set EGZO_ADMIN_PASSWORD
 ./setup.sh
 ```
 
-It prints the two addresses. Open `http://localhost:8080` in a terminal of the sandbox, or expose the port and open
-it from your browser: the agent asks egzo to `expose` its `web` port, and the address it gets works for anyone signed
-in to the hub that runs the sandbox.
+It prints the two addresses. Open `http://localhost:8080` from a shell of the sandbox, or expose the port and open it in
+your browser: the agent asks egzo to `expose` its `web` port, and the address it gets works for anyone signed in to the
+hub that runs the sandbox.
 
 Then look around: **Agents** has the two templates and a **Spawn agent** dialog; an agent's page has **Attach** /
 **Go to terminal**, and the terminal opens in the sidebar and stays while you browse; **Files** shows `notes`;
 **Graph**, **Network**, **Members** and **Advanced** are there too. In the `coder` terminal, type `help`, `count`, or
 `what time is it`.
 
-**Rich UI** is off for these agents: it needs AHP, which only the OpenCode and Claude Code harnesses have, and those
-need a model credential and the internet, which this demo deliberately avoids.
+**Rich UI** is off for these agents: it needs AHP, which only the OpenCode and Claude Code harnesses have, and those need
+a model credential and the internet, which this demo deliberately avoids.
 
-## Two things the sandbox changes
+## The two addresses
 
-### A threaded cgroup
+- **`http://localhost:8080`** is what people use, in the sandbox itself or through the exposed port.
+- **`http://172.17.0.1:8080`** is what the project names in `hub:`: its link runs in a container, where `localhost` is
+  the link itself, and `172.17.0.1` is the sandbox's Docker bridge gateway. On rootless Podman, or a sandbox whose
+  gateway differs, pass `LINK_URL=...` to `setup.sh` and name the same address in the project file.
 
-Docker's containers need the memory, cpu and pids controllers below the agent's cgroup, and cgroup v2 refuses to enable
-them while processes sit in its root ("no internal processes"). A daemon entrypoint therefore does what `docker:dind`
-does before it starts `dockerd`: move what runs in the root into `/sys/fs/cgroup/init`, then publish the controllers.
-egzo's Docker image does it (`harness/docker/start-docker` in the [egzo repository](https://github.com/egzo-ai/egzo)),
-and **the order is the whole point**. A container that asks for no memory, io or cpu limit makes runC fall back to
-*threaded* mode for its cgroup
-([`fs2/create.go`](https://github.com/opencontainers/cgroups/blob/main/fs2/create.go)), and the kernel never turns a
-threaded cgroup back into a domain. One container before the step leaves the agent's cgroup threaded for good, and every
-container with a limit then fails with
+## If the agent reaches the world through a proxy
 
-```
-cannot enter cgroupv2 "/sys/fs/cgroup/docker" with domain controllers -- it is in threaded mode
-```
-
-egzo asks for limits on its own sidecars, so no container of the project would start. One line tells the two states
-apart:
-
-```sh
-cat /sys/fs/cgroup/cgroup.type      # domain: a fresh agent;  domain threaded: a container ran before the step
-```
-
-A fresh VM starts as a `domain` (measured on a throwaway Kata container, with Docker on the systemd cgroup driver and on
-cgroupfs, with and without an agent's limits). Only a restart of the agent starts a fresh cgroup again.
-
-`setup.sh` handles both: when the cgroup is still a `domain` and the controllers are not published (an agent image that
-predates the step), it does the step itself, before any container of this project; when the cgroup is already threaded it
-says so and falls back to a `runc` that drops the limits, so the demo can run. That fallback costs: agents show
-`docker/nolimits` as their runtime, memory reads `0KiB`, and a template's `resources:` do nothing.
-
-### The sandbox's proxy
-
-`egzo project up` hands the link the CLI's `HTTPS_PROXY` (a company proxy, so that a link can reach a hub it cannot
-reach directly). Inside a sandbox that proxy is the agent's egress proxy, and it cannot reach `172.17.0.1`, the
-sandbox's Docker gateway where the hub answers: the link then fails with `proxyconnect tcp: lookup proxy ...`.
-
-So `setup.sh` runs `egzo project up` and `egzo project register` with the proxy variables unset, and `down.sh` does
-the same. The Docker client's own `proxies.default` in `~/.docker/config.json` can stay as it is, which is what lets
-generic `docker run` in the agent use the proxy.
-
-A change in egzo would make this unnecessary: the link's own dialer (`internal/hublink`) applies the proxy to every
-hub address, including one on loopback or a private network, where a proxy can only get in the way. Bypassing the
-proxy for a private or loopback hub — or honouring `NO_PROXY` there — would fix it for every egzo-in-egzo setup.
+`egzo project up` hands the project's link the CLI's `HTTPS_PROXY`, and a proxy cannot reach the sandbox's own gateway,
+where the hub answers. `setup.sh` runs `up` and `register` with the proxy variables unset for that reason. The Docker
+client's own `proxies.default` in `~/.docker/config.json` is left alone, so `docker run` in the agent keeps using the
+proxy.
 
 ## Working on the hub's own UI
 
-Build the hub from source and run it as a process instead of the image: it restarts in a second, and the browser
-session survives.
+Build the hub from source and run it as a process instead of the image: it restarts in a second, and the browser session
+survives.
 
 ```sh
 cd /path/to/egzo && make hub-build
@@ -118,8 +82,7 @@ nothing answers on `:8080`). `make hub-web-test` (Vitest) and `make hub-test` (G
 
 | | |
 |---|---|
-| `setup.sh`, `down.sh` | the recipe: Docker, the harness image, the hub, the project |
-| `compose.yaml`, `.env.example` | the hub, when it runs as the image |
-| `runc-nolimits`, `daemon.json` | the cgroup workaround above |
+| `setup.sh`, `down.sh` | the recipe: the harness image, the hub, the project |
+| `compose.yaml`, `.env.example` | the hub, when it runs as the image (`dev` by default; set a release tag there to run one) |
 | `harness/` | the stand-in agent image (`Dockerfile`, `demo-tui`) |
 | `demo/egzo.yaml` | the demo project, copied to `$DEMO` (default `/tmp/egzo-in-egzo/demo`) |
