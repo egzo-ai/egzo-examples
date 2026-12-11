@@ -1,6 +1,7 @@
 #!/bin/sh
-# Sets up the hub inside an agent sandbox: Docker (with this sandbox's cgroup workaround), the demo harness image,
-# the hub on :8080, and a demo project linked to it. Safe to run again: it only does what is missing. See README.md.
+# Sets up the hub inside an agent sandbox: the demo harness image, the hub on :8080, and a demo project linked to it.
+# It needs the agent to have Docker (Docker in Docker: sysbox or Kata, see README.md). Safe to run again: it only does
+# what is missing.
 #
 #   ./setup.sh                                   # the hub image from compose.yaml
 #   HUB_BINARY=/src/egzo/bin/egzo-hub ./setup.sh # a hub built from source, run as a process (what UI work wants)
@@ -19,7 +20,7 @@ HUB_BINARY=${HUB_BINARY:-}
 # What the demo project names in `hub:`: a link runs in a container, where localhost is the link itself.
 LINK_URL=${LINK_URL:-http://172.17.0.1:$PORT}
 # The CLI must not hand the link the sandbox's own proxy: the link dials the hub directly, and a proxy cannot reach
-# 172.17.0.1 (see README, "The sandbox's proxy").
+# 172.17.0.1 (see README, "If the agent reaches the world through a proxy").
 PROXY_UNSET="HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy"
 
 say() { echo "egzo-in-egzo: $*"; }
@@ -27,49 +28,8 @@ die() { echo "egzo-in-egzo: $*" >&2; exit 1; }
 
 [ -n "$EGZO" ] || die "no egzo on PATH: install it, or set EGZO=/path/to/egzo"
 
-# --- Docker, and whether a container of it can have a resource limit ------------------------------------------------------
+# --- Docker ---------------------------------------------------------------------------------------------------------------
 docker info >/dev/null 2>&1 || die "no Docker daemon in this sandbox: see README.md, 'What the sandbox needs'"
-
-# cgroup v2 needs the controllers published on this agent's cgroup for a container of the daemon to have a limit, and they
-# can only be published while the root of that cgroup has no processes: docker:dind's step, which egzo's entrypoint does
-# before dockerd. An agent whose image predates it is still a plain domain until a container runs, so do it here, before any
-# container of this project. A threaded cgroup means a container already ran before the step; only a restart of the agent
-# starts a fresh one, and this falls back to a runtime that drops the limits so the demo runs anyway.
-limits=yes
-if [ -f /sys/fs/cgroup/cgroup.controllers ]; then
-	kind=$(cat /sys/fs/cgroup/cgroup.type 2>/dev/null)
-	if [ "$kind" = "domain" ]; then
-		if ! grep -qw memory /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null; then
-			say "cgroup v2: publishing the controllers a container of the daemon needs (docker:dind's step)"
-			sudo install -d /sys/fs/cgroup/init 2>/dev/null || true
-			for pid in $(cat /sys/fs/cgroup/cgroup.procs); do
-				sudo sh -c "echo $pid > /sys/fs/cgroup/init/cgroup.procs" 2>/dev/null || true
-			done
-			for controller in $(cat /sys/fs/cgroup/cgroup.controllers); do
-				sudo sh -c "echo +$controller > /sys/fs/cgroup/cgroup.subtree_control" 2>/dev/null || true
-			done
-		fi
-		grep -qw memory /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || limits=no
-	else
-		say "cgroup v2: this agent's cgroup is $kind: a container of its daemon ran before the step that publishes the controllers"
-		say "  a restart of the agent starts a fresh cgroup; until then, this setup falls back to a runtime that drops the limits"
-		limits=no
-	fi
-fi
-
-if [ "$limits" = no ] && [ "$(docker info --format '{{.DefaultRuntime}}')" != "nolimits" ]; then
-	say "registering a runtime that drops the limits, so the demo runs anyway (needs sudo; see README, 'A threaded cgroup')"
-	sudo install -m 0755 "$KIT/runc-nolimits" /usr/local/bin/runc-nolimits
-	sudo install -m 0644 "$KIT/daemon.json" /etc/docker/daemon.json
-	sudo pkill -TERM dockerd || true
-	sleep 3
-	sudo pkill -TERM containerd 2>/dev/null || true
-	sleep 2
-	sudo rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid
-	sudo sh -c "dockerd --group $(id -g) --data-root '$HOME/.docker-data' >> /var/log/dockerd.log 2>&1 &"
-	for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
-	docker info >/dev/null 2>&1 || die "Docker did not come back: /var/log/dockerd.log"
-fi
 
 # --- The demo's agent image -----------------------------------------------------------------------------------------------
 if ! docker image inspect egzo-demo-harness:dev >/dev/null 2>&1; then
