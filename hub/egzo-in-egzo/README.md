@@ -104,10 +104,11 @@ OUTER=${HTTPS_PROXY:?the sandbox's proxy}
 OUTER_HOST=${OUTER#*://}; OUTER_HOST=${OUTER_HOST##*@}; OUTER_HOST=${OUTER_HOST%%:*}
 OUTER_IP=$(getent ahostsv4 "$OUTER_HOST" | awk 'NR==1 {print $1}')
 export EGZO_UPSTREAM_PROXY=$(printf '%s\n' "$OUTER" | sed "s|//$OUTER_HOST:|//$OUTER_IP:|")
+export EGZO_UPSTREAM_RESOLVES=1     # the sandbox has no DNS: the outer egzo proxy resolves and enforces policy
 ./setup.sh
 ```
 
-For your own project in the same sandbox, run `egzo project up` with that variable set, and trust the certificates the
+For your own project in the same sandbox, run `egzo project up` with both variables set, and trust the certificates the
 outer proxy uses for the TLS it terminates by naming the sandbox's CA bundle in the project's `egzo.yaml`:
 
 ```yaml
@@ -116,9 +117,11 @@ proxy:
     ca: /etc/egzo/ca/ca-bundle.crt
 ```
 
-`setup.sh` only unsets the proxy variables for the hub's link and registration, so `EGZO_UPSTREAM_PROXY` reaches the
-project's proxy sidecar. The inner proxy still checks egress profiles and host names; where the sandbox has no DNS, the
-outer proxy resolves the destination and enforces its own egress policy.
+`setup.sh` only unsets the proxy variables for the hub's link and registration, so both variables reach the project's
+proxy sidecar. The inner proxy still checks egress profiles and host names; with `EGZO_UPSTREAM_RESOLVES=1` and no local
+DNS, the outer proxy resolves the destination and enforces its own egress policy. `EGZO_UPSTREAM_PROXY` is read from the
+environment of `egzo project up`, not stored in `egzo.yaml`: export both variables whenever you run `up` (without them a
+later `up` removes the upstream).
 
 ## Working on the hub's own UI
 
