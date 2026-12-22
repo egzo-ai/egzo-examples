@@ -84,10 +84,11 @@ proxy:
 ```
 
 `setup.sh` only unsets the proxy variables for the hub's link and registration, so both variables reach the project's
-proxy sidecar. The inner proxy still checks egress profiles and host names; with `EGZO_UPSTREAM_RESOLVES=1` and no local
-DNS, the outer proxy resolves the destination and enforces its own egress policy. `EGZO_UPSTREAM_PROXY` is read from the
-environment of `egzo project up`, not stored in `egzo.yaml`: export both variables whenever you run `up` (without them a
-later `up` removes the upstream).
+proxy sidecar. `EGZO_UPSTREAM_RESOLVES=1` is only for an upstream that is itself an egzo proxy like this sandbox's: the
+inner proxy still checks egress profiles and host names, refuses a locally private answer, and only when local DNS has no
+answer (the sandbox has none) lets the outer proxy resolve the destination and enforce its own egress policy.
+`EGZO_UPSTREAM_PROXY` and `EGZO_UPSTREAM_RESOLVES` are read from the environment of `egzo project up`, not stored in
+`egzo.yaml`: export both whenever you run `up` (without them a later `up` removes the upstream).
 
 ## Working on the hub's own UI
 
