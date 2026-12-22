@@ -92,6 +92,34 @@ where the hub answers. `setup.sh` runs `up` and `register` with the proxy variab
 client's own `proxies.default` in `~/.docker/config.json` is left alone, so `docker run` in the agent keeps using the
 proxy.
 
+### A project whose agents need the internet
+
+The demo project reaches nothing: its agents are stand-ins with no model. A project inside the sandbox whose agents need
+the internet (Claude Code, OpenCode) needs its proxy sidecar to reach the outside through the sandbox's proxy. `egzo
+project up` gives the proxy sidecar the HTTP proxy named in `EGZO_UPSTREAM_PROXY`; set it to the sandbox's `HTTPS_PROXY`
+with the proxy's address instead of its name, because the project's containers cannot resolve the sandbox's `proxy` name:
+
+```sh
+OUTER=${HTTPS_PROXY:?the sandbox's proxy}
+OUTER_HOST=${OUTER#*://}; OUTER_HOST=${OUTER_HOST##*@}; OUTER_HOST=${OUTER_HOST%%:*}
+OUTER_IP=$(getent ahostsv4 "$OUTER_HOST" | awk 'NR==1 {print $1}')
+export EGZO_UPSTREAM_PROXY=$(printf '%s\n' "$OUTER" | sed "s|//$OUTER_HOST:|//$OUTER_IP:|")
+./setup.sh
+```
+
+For your own project in the same sandbox, run `egzo project up` with that variable set, and trust the certificates the
+outer proxy uses for the TLS it terminates by naming the sandbox's CA bundle in the project's `egzo.yaml`:
+
+```yaml
+proxy:
+  upstream:
+    ca: /etc/egzo/ca/ca-bundle.crt
+```
+
+`setup.sh` only unsets the proxy variables for the hub's link and registration, so `EGZO_UPSTREAM_PROXY` reaches the
+project's proxy sidecar. The inner proxy still checks egress profiles and host names; where the sandbox has no DNS, the
+outer proxy resolves the destination and enforces its own egress policy.
+
 ## Working on the hub's own UI
 
 Build the hub from source and run it as a process instead of the image: it restarts in a second, and the browser session
