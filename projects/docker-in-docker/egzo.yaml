@@ -22,3 +22,6 @@ agents:
     image: ghcr.io/egzo-ai/egzo-harness-claude-code-docker:latest   # Claude Code with Docker inside
     drop_capabilities: false    # sudo works, so the image can start the Docker daemon: safe under sysbox only
     workspaces: [repo]
+    settings:                   # Claude Code's own settings: run tools without asking, the sandbox is the boundary
+      permissions: { defaultMode: bypassPermissions }
+      skipDangerousModePermissionPrompt: true

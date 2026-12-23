@@ -19,3 +19,6 @@ agents:
   claude:
     harness: claude-code
     workspaces: [repo]
+    settings:                   # Claude Code's own settings: run tools without asking, the sandbox is the boundary
+      permissions: { defaultMode: bypassPermissions }
+      skipDangerousModePermissionPrompt: true

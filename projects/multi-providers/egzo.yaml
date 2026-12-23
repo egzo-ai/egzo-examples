@@ -25,11 +25,17 @@ agents:
     harness: claude-code
     egress: claude
     workspaces: [repo]
+    settings:                   # Claude Code's own settings: run tools without asking, the sandbox is the boundary
+      permissions: { defaultMode: bypassPermissions }
+      skipDangerousModePermissionPrompt: true
   opencode:
     harness: opencode
     egress: opencode
     workspaces: [repo]
+    settings:                   # OpenCode's own: allow every tool
+      permissions: [{ action: "*", resource: "*", effect: allow }]
   codex:
     harness: codex
     egress: codex
     workspaces: [repo]
+    settings: { approval_policy: never }   # Codex's own: never ask before running a command
