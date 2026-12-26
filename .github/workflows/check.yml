@@ -37,6 +37,7 @@ jobs:
       - name: docker compose config
         run: |
           for dir in hub/*/; do
+            [ -f "$dir/compose.yaml" ] || continue
             echo "::group::$dir"
             sed "s/^\([A-Z_]*\)=.*/\1=$(openssl rand -hex 32)/" "$dir/.env.example" > "$dir/.env"
             docker compose --project-directory "$dir" config --quiet
