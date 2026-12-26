@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""A stand-in agent TUI for the hub demo: no model, no credential, no network.
+
+It reads lines, answers them, and reports its state to egzo (working / idle) so the hub's
+status feed has something to show. Modes: chat (a canned assistant) and shell (a tiny shell).
+
+`serve` starts a small HTTP, TCP and UDP server inside the sandbox and opens the three declared
+ports for the local machine through egzo's relay (`expose` where=local). The demo sets
+DEMO_AUTOSTART=serve, so a freshly spawned demo agent has its ports open and ready to try.
+"""
+import base64
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import termios
+import threading
+import time
+import tty
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+MODE = os.environ.get("DEMO_MODE", "chat")
+NAME = os.environ.get("EGZO_AGENT_NAME") or os.environ.get("EGZO_AGENT", "demo")
+AUTOSTART = os.environ.get("DEMO_AUTOSTART", "")
+PORTS = {"site": 8000, "db": 5432, "voice": 5432}
+
+servers_started = False
+servers_lock = threading.Lock()
+
+
+def report(state, reason):
+    try:
+        subprocess.run(
+            ["egzo", "state", state, "--reason", reason],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
+def say(text):
+    os.write(1, text.encode())
+
+
+# --- the demo servers and the ports egzo opens for them -------------------------------------------------------------
+
+
+class DemoHTTP(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"http:demo\n"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def serve_http():
+    try:
+        HTTPServer(("0.0.0.0", PORTS["site"]), DemoHTTP).serve_forever()
+    except OSError as e:
+        say("site server: %s\r\n" % e)
+
+
+def serve_tcp():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("0.0.0.0", PORTS["db"]))
+        s.listen()
+    except OSError as e:
+        say("db server: %s\r\n" % e)
+        return
+
+    def one(client):
+        try:
+            client.settimeout(10)
+            data = client.recv(4096)
+            client.sendall(b"tcp:demo:" + data)
+        except OSError:
+            pass
+        finally:
+            try:
+                client.close()
+            except OSError:
+                pass
+
+    while True:
+        try:
+            client, _ = s.accept()
+        except OSError:
+            return
+        threading.Thread(target=one, args=(client,), daemon=True).start()
+
+
+def serve_udp():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind(("0.0.0.0", PORTS["voice"]))
+    except OSError as e:
+        say("voice server: %s\r\n" % e)
+        return
+    while True:
+        try:
+            data, addr = s.recvfrom(4096)
+            s.sendto(b"udp:demo:" + data, addr)
+        except OSError:
+            return
+
+
+def start_servers():
+    global servers_started
+    with servers_lock:
+        if servers_started:
+            return
+        servers_started = True
+    for fn in (serve_http, serve_tcp, serve_udp):
+        threading.Thread(target=fn, daemon=True).start()
+    time.sleep(0.2)
+
+
+def control(method, path, payload=None):
+    """Call the control sidecar's agent API, as the MCP tools do. Returns (data, error)."""
+    base = os.environ.get("EGZO_CONTROL_URL")
+    agent = os.environ.get("EGZO_AGENT")
+    token = os.environ.get("EGZO_TOKEN")
+    if not (base and agent and token):
+        return None, "no egzo control sidecar in the environment"
+    headers = {
+        "content-type": "application/json",
+        "authorization": "Basic " + base64.b64encode((agent + ":" + token).encode()).decode(),
+    }
+    data = None if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(base.rstrip("/") + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as response:
+            body = response.read()
+        return (json.loads(body) if body else None), None
+    except urllib.error.HTTPError as e:
+        return None, e.read().decode(errors="replace").strip() or str(e)
+    except Exception as e:
+        return None, str(e)
+
+
+def seed_workspace():
+    """Give the Files page something to show, without touching files a person already changed."""
+    try:
+        readme = os.path.join(os.getcwd(), "README.md")
+        if not os.path.exists(readme):
+            with open(readme, "w") as f:
+                f.write("# Demo notes\n\nA directory workspace shared by every agent of this project.\n")
+    except OSError:
+        pass
+
+
+def read_ports():
+    """What the control sidecar says is open now, by name."""
+    data, error = control("GET", "/v1/expose")
+    if error or not isinstance(data, list):
+        return {}, error or ""
+    return {item["name"]: item.get("address", "") for item in data if item.get("where") == "local"}, ""
+
+
+def write_ports(addresses):
+    try:
+        with open(os.path.join(os.getcwd(), "ports.txt"), "w") as f:
+            for name in sorted(addresses):
+                f.write("%s %s\n" % (name, addresses[name]))
+    except OSError:
+        pass
+
+
+def serve():
+    start_servers()
+    addresses = {}
+    for name in ("site", "db", "voice"):
+        data, error = control("POST", "/v1/expose", {"name": name, "where": "local"})
+        if error:
+            say("expose %s: %s\r\n" % (name, error))
+            return addresses
+        addresses[name] = data.get("address", "")
+        say("%s %s %s\r\n" % (name, data.get("protocol", ""), addresses[name]))
+    write_ports(addresses)
+    return addresses
+
+
+def unserve():
+    for name in ("site", "db", "voice"):
+        _, error = control("DELETE", "/v1/expose/" + name)
+        if error:
+            say("unexpose %s: %s\r\n" % (name, error))
+    say("closed the three ports (the servers stay up; serve opens them again)\r\n")
+
+
+# --- the terminal ------------------------------------------------------------------------------------------------
+
+
+def read_escape():
+    """Eats one escape sequence: a paste marker, an arrow key, anything that follows ESC."""
+    first = os.read(0, 1)
+    if not first:
+        return
+    if first not in (b"[", b"O"):  # a two-byte sequence, as Alt-x
+        return
+    while True:  # a CSI or SS3 sequence ends with a byte in @..~
+        c = os.read(0, 1)
+        if not c or 0x40 <= c[0] <= 0x7E:
+            return
+
+
+def read_line():
+    """One line, with the terminal echoing what is typed. None at end of input."""
+    out = []
+    while True:
+        c = os.read(0, 1)
+        if not c:
+            return None
+        b = c[0]
+        if b == 0x1B:  # ESC: bracketed paste markers, arrows, function keys
+            read_escape()
+            continue
+        if b in (0x0D, 0x0A):
+            say("\r\n")
+            return "".join(out)
+        if b in (0x7F, 0x08):
+            if out:
+                out.pop()
+                say("\b \b")
+            continue
+        if b == 0x03:  # Ctrl-C clears the line, as a TUI would
+            say("^C\r\n")
+            out = []
+            continue
+        if b == 0x04:  # Ctrl-D on an empty line leaves
+            return None if not out else "".join(out)
+        if b < 0x20:
+            continue  # other control keys are not text
+        out.append(c.decode("utf-8", "replace"))
+        os.write(1, c)
+
+
+def answer(text):
+    low = text.strip().lower()
+    if not low:
+        return "Say something and I will answer."
+    if "hello" in low or low == "hi":
+        return "Hello. I am a demo agent: there is no model behind me, only this script."
+    if low == "help" or "what can you do" in low:
+        return (
+            "Not much: I echo, I count, I serve three demo ports, and I report my status so the hub shows me working and idle. "
+            "Try: serve, unserve, ports, count, what time is it, or help."
+        )
+    if low.startswith("count"):
+        return " ".join(str(i) for i in range(1, 6))
+    if "time" in low:
+        return "The container's clock says " + time.strftime("%H:%M:%S") + "."
+    if low.startswith("echo"):
+        return text[4:].strip()
+    return "You said: " + text.strip()[:200] + ". (A real agent would think about that.)"
+
+
+SHELL_HELP = (
+    "commands:\r\n"
+    "  help          this list\r\n"
+    "  serve         open the demo's http, tcp and udp ports for this machine\r\n"
+    "  unserve       close them again\r\n"
+    "  ports         what is open now\r\n"
+    "  ls            what is in the workspace\r\n"
+    "  pwd           where I am\r\n"
+    "  date          the time\r\n"
+    "  whoami        who I run as\r\n"
+    "  exit          leave (restart me from the hub)\r\n"
+)
+
+
+def shell(line):
+    cmd = line.strip().split(" ", 1)[0]
+    if cmd == "help":
+        return SHELL_HELP
+    if cmd == "serve":
+        addresses = serve()
+        if not addresses:
+            return None
+        return "  ".join("%s=%s" % item for item in sorted(addresses.items()))
+    if cmd == "unserve":
+        unserve()
+        return None
+    if cmd == "ports":
+        addresses, error = read_ports()
+        if error:
+            return error
+        return "  ".join("%s=%s" % item for item in sorted(addresses.items())) or "(none open)"
+    if cmd == "ls":
+        try:
+            return "  ".join(sorted(os.listdir("."))) or "(empty)"
+        except OSError as e:
+            return str(e)
+    if cmd == "pwd":
+        return os.getcwd()
+    if cmd == "date":
+        return time.strftime("%a %b %d %H:%M:%S %Z %Y")
+    if cmd == "whoami":
+        return "uid %d, %s" % (os.getuid(), NAME)
+    if cmd == "":
+        return ""
+    if cmd == "exit":
+        say("bye\r\n")
+        sys.exit(0)
+    return "%s: not found (try help)" % cmd
+
+
+def main():
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    sigwinch = getattr(signal, "SIGWINCH", None)
+    if sigwinch is not None:
+        signal.signal(sigwinch, signal.SIG_IGN)
+    seed_workspace()
+    os.write(1, ("%s: egzo demo agent, %s mode. Type help.\r\n" % (NAME, MODE)).encode())
+    if AUTOSTART == "serve":
+        addresses = serve()
+        if addresses:
+            os.write(1, b"ports open for this machine: " + "  ".join("%s=%s" % item for item in sorted(addresses.items())).encode() + b"\r\n")
+    fd = 0
+    saved = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        report("idle", "SessionStart")
+        while True:
+            say("> ")
+            line = read_line()
+            if line is None:
+                say("\r\n")
+                return
+            report("working", "UserPromptSubmit")
+            yield_to_typing = False
+            if MODE == "shell":
+                out = shell(line)
+                yield_to_typing = out is None
+            else:
+                cmd = line.strip().split(" ", 1)[0] if line.strip() else ""
+                if cmd == "serve":
+                    addresses = serve()
+                    out = "  ".join("%s=%s" % item for item in sorted(addresses.items())) if addresses else "could not open the ports"
+                elif cmd == "unserve":
+                    unserve()
+                    out = None
+                elif cmd == "ports":
+                    addresses, error = read_ports()
+                    out = error or ("  ".join("%s=%s" % item for item in sorted(addresses.items())) or "(none open)")
+                else:
+                    say("... thinking\r\n")
+                    time.sleep(0.3)
+                    out = answer(line)
+            if out:
+                say(out + "\r\n")
+            report("idle", "Stop")
+            if yield_to_typing:
+                continue
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+
+
+if __name__ == "__main__":
+    main()
