@@ -8,12 +8,12 @@ name: egzo-hub-demo
 
 services:
   hub:
-    image: ghcr.io/egzo-ai/egzo-hub:0.19.0
+    image: ghcr.io/egzo-ai/egzo-hub:${EGZO_HUB_VERSION:-0.22.0}
     restart: unless-stopped
     ports:
-      - "8080:8080"             # on every address of this machine: the projects' links reach it from their containers
+      - "${PORT:-8080}:8080"    # on every address of this machine: the projects' links reach it from their containers
     environment:
-      EGZO_PUBLIC_URL: http://localhost:8080
+      EGZO_PUBLIC_URL: ${EGZO_PUBLIC_URL:-http://localhost:8080}
       EGZO_LINK_URL: ${EGZO_LINK_URL:?set EGZO_LINK_URL in .env}
       EGZO_ADMIN_PASSWORD: ${EGZO_ADMIN_PASSWORD:?set EGZO_ADMIN_PASSWORD in .env}
     volumes:
