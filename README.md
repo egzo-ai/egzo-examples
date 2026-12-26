@@ -1,8 +1,8 @@
 # egzo examples
 
 Getting started with [egzo](https://github.com/egzo-ai/egzo): install it, run a first project, and, if you want the web UI,
-a hub. Clone this repository and follow an example's README: the project examples copy `.env.example` to `.env` and fill it in;
-the hub demo is a single `docker run`.
+a hub. Clone this repository and follow an example's README: the project examples copy `.env.example` to `.env` and fill it in.
+For the hub, see [the quick start](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md).
 
 ```sh
 git clone https://github.com/egzo-ai/egzo-examples.git
@@ -14,7 +14,6 @@ cd egzo-examples
 | [`projects/simple`](projects/simple) | one Claude Code agent |
 | [`projects/multi-providers`](projects/multi-providers) | Claude Code, OpenCode and Codex in one project |
 | [`projects/docker-in-docker`](projects/docker-in-docker) | an agent that runs Docker, with sysbox |
-| [`hub/demo`](hub/demo) | the hub on this machine in one `docker run` |
 | [`hub/caddy-dex-github`](hub/caddy-dex-github) | a hub for a team: Caddy, Dex, sign in with GitHub |
 | [`hub/egzo-in-egzo`](hub/egzo-in-egzo) | a hub, and a project, inside one agent sandbox |
 
@@ -52,20 +51,17 @@ In a repository of your own, `egzo project wizard` asks a few questions and writ
 
 The hub is egzo's web UI: every project and agent, terminals in the browser, previews of what agents build.
 
-- [`hub/demo`](hub/demo) to try it, on this machine, in one `docker run`.
+- [The quick start](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md) to try it on this machine in a few commands.
 - [`hub/caddy-dex-github`](hub/caddy-dex-github) for a team.
 
 ## Upgrading
 
-The versions are pinned in the files themselves: the image tags in each `compose.yaml`, and the tag in the
-[`hub/demo`](hub/demo/README.md) command. Your settings and secrets are in `.env`, which git ignores. To upgrade a hub with compose:
+The versions are pinned in the files themselves: the image tags in each `compose.yaml`. Your settings and secrets are in
+`.env`, which git ignores. To upgrade a hub:
 
 ```sh
 git pull && docker compose up -d
 ```
-
-For `hub/demo`, stop the container, pull the newer `ghcr.io/egzo-ai/egzo-hub` tag and run its command again with that tag; the
-database in the `egzo-hub-data` volume stays. Dependabot updates the compose files; update the demo's tag by hand with the release.
 
 Upgrade egzo itself with the installer. The examples are checked every night against its latest release.
 

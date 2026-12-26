@@ -1,7 +1,9 @@
 # One Claude Code agent, on a clone of egzo's own repository. See README.md.
 secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
 
-# hub: http://localhost:8080                # ../../hub/demo: uncomment to link this project to a hub on this machine
+# hub: http://localhost:8080                # uncomment to link this project to the hub from the quick start:
+                                            # https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md
+                                            # (rootless Podman: http://host.containers.internal:8080, see #rootless-podman)
 
 egress:
   default:                      # everything not allowed here is denied

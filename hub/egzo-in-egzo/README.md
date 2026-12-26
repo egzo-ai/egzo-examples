@@ -1,6 +1,6 @@
 # egzo inside an agent sandbox
 
-The egzo hub, and a project linked to it, running **inside one egzo agent**. It is [`hub/demo`](../demo) on a machine
+The egzo hub, and a project linked to it, running **inside one egzo agent**. It is like the [quick start](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md) on a machine
 that is itself a sandbox: useful to try the hub without a second machine, or to give an agent its own hub to
 experiment with.
 
