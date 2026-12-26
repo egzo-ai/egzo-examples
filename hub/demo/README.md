@@ -7,7 +7,7 @@ PW=$(openssl rand -hex 12); echo "admin password: $PW"; docker run -d --rm --nam
   -e EGZO_PUBLIC_URL=http://localhost:8080 \
   -e EGZO_ADMIN_PASSWORD="$PW" \
   -v egzo-hub-data:/data \
-  ghcr.io/egzo-ai/egzo-hub:0.22.0
+  ghcr.io/egzo-ai/egzo-hub:0.23.0
 ```
 
 Open http://localhost:8080 and sign in as `admin` with the password it printed. The port is published on every address of this machine so a project's link can reach it, so anyone on your network who reaches it can sign in too: this is for trying the hub on a trusted machine, over plain http. Stop it with `docker stop egzo-hub-demo`; the database stays in the `egzo-hub-data` volume.
