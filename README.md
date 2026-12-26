@@ -13,7 +13,7 @@ cd egzo-examples
 | [`projects/simple`](projects/simple) | one Claude Code agent |
 | [`projects/multi-providers`](projects/multi-providers) | Claude Code, OpenCode and Codex in one project |
 | [`projects/docker-in-docker`](projects/docker-in-docker) | an agent that runs Docker, with sysbox |
-| [`hub/demo`](hub/demo) | the hub on this machine, with a password, and a project linked to it |
+| [`hub/demo`](hub/demo) | the hub on this machine in one `docker run` |
 | [`hub/caddy-dex-github`](hub/caddy-dex-github) | a hub for a team: Caddy, Dex, sign in with GitHub |
 | [`hub/egzo-in-egzo`](hub/egzo-in-egzo) | a hub, and a project, inside one agent sandbox |
 
@@ -51,7 +51,7 @@ In a repository of your own, `egzo project init` writes a file like it.
 
 The hub is egzo's web UI: every project and agent, terminals in the browser, previews of what agents build.
 
-- [`hub/demo`](hub/demo) to try it, on this machine.
+- [`hub/demo`](hub/demo) to try it, on this machine, in one `docker run`.
 - [`hub/caddy-dex-github`](hub/caddy-dex-github) for a team.
 
 ## Upgrading
