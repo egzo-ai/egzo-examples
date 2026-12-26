@@ -32,7 +32,7 @@ service in `egzo.yaml` and `GITHUB_TOKEN` in `.env`, then run `egzo project up` 
 
 ## Linked to a hub
 
-[`hub/demo`](../../hub/demo) starts a hub on this machine in one `docker run`. Uncomment the `hub:` line in `egzo.yaml` (`http://localhost:8080`), run `egzo project up`, then `egzo project register` with a link code from the hub.
+[The quick start](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md) starts a hub on this machine with one `docker run`. Uncomment the `hub:` line in `egzo.yaml` (`http://localhost:8080`), run `egzo project up`, then `egzo project register` with a link code from the hub. On rootless Podman the hub address is `http://host.containers.internal:8080` instead: see [Rootless Podman](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md#rootless-podman).
 
 ## Cleaning up
 
