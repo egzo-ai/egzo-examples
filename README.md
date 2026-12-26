@@ -1,7 +1,8 @@
 # egzo examples
 
 Getting started with [egzo](https://github.com/egzo-ai/egzo): install it, run a first project, and, if you want the web UI,
-a hub. Clone this repository, copy an example's `.env.example` to `.env`, fill it in, and run it.
+a hub. Clone this repository and follow an example's README: the project examples copy `.env.example` to `.env` and fill it in;
+the hub demo is a single `docker run`.
 
 ```sh
 git clone https://github.com/egzo-ai/egzo-examples.git
@@ -56,12 +57,15 @@ The hub is egzo's web UI: every project and agent, terminals in the browser, pre
 
 ## Upgrading
 
-The versions are pinned in the files themselves: the image tags in each `compose.yaml`. Your settings and secrets are in
-`.env`, which git ignores. To upgrade a hub:
+The versions are pinned in the files themselves: the image tags in each `compose.yaml`, and the tag in the
+[`hub/demo`](hub/demo/README.md) command. Your settings and secrets are in `.env`, which git ignores. To upgrade a hub with compose:
 
 ```sh
 git pull && docker compose up -d
 ```
+
+For `hub/demo`, stop the container, pull the newer `ghcr.io/egzo-ai/egzo-hub` tag and run its command again with that tag; the
+database in the `egzo-hub-data` volume stays. Dependabot updates the compose files; update the demo's tag by hand with the release.
 
 Upgrade egzo itself with the installer. The examples are checked every night against its latest release.
 
