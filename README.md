@@ -45,7 +45,7 @@ egzo project up
 egzo agent spawn claude --attach    # sign in with /login; Ctrl-] detaches
 ```
 
-In a repository of your own, `egzo project init` writes a file like it.
+In a repository of your own, `egzo project wizard` asks a few questions and writes a file like it.
 
 ## 3. Optional: a hub
 

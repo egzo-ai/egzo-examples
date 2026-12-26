@@ -1,6 +1,6 @@
 # One Claude Code agent
 
-One Claude Code agent in a sandbox, on a clone of egzo's own repository. It is close to what `egzo project init` writes in a
+One Claude Code agent in a sandbox, on a clone of egzo's own repository. It is close to what `egzo project wizard` writes in a
 repository of yours; the differences are the repository, and `github.com` allowed so the agent can fetch from it.
 
 ```sh
@@ -32,7 +32,7 @@ service in `egzo.yaml` and `GITHUB_TOKEN` in `.env`, then run `egzo project up` 
 
 ## Linked to a hub
 
-[`hub/demo`](../../hub/demo) links this project to a hub on this machine: uncomment the `hub:` line in `egzo.yaml`.
+[`hub/demo`](../../hub/demo) starts a hub on this machine in one `docker run`. Uncomment the `hub:` line in `egzo.yaml` (`http://localhost:8080`), run `egzo project up`, then `egzo project register` with a link code from the hub.
 
 ## Cleaning up
 
