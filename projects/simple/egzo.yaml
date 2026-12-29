@@ -5,12 +5,14 @@ secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env
                                             # https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md
                                             # (rootless Podman: http://host.containers.internal:8080, see #rootless-podman)
 
+providers:
+  claude: { type: anthropic, credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+
 egress:
   default:                      # everything not allowed here is denied
     allow: [github.com]         # the clone of a public repository
-    services:
-      claude: { credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
-      # github: env/GITHUB_TOKEN                  # to clone a private repository or push: a GitHub token, in .env
+    # services:
+    #   github: env/GITHUB_TOKEN                 # to clone a private repository or push: a GitHub token, in .env
 
 workspaces:
   repo:
@@ -19,4 +21,5 @@ workspaces:
 agents:
   claude:
     harness: claude-code
+    provider: claude
     workspaces: [repo]

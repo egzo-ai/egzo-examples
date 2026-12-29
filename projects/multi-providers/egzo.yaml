@@ -1,20 +1,17 @@
-# Claude Code, OpenCode and Codex on one workspace, each with the egress profile of its own provider. See README.md.
-# To push, or clone a private repository, add `github: env/GITHUB_TOKEN` to the services of each profile that needs it.
+# Claude Code, OpenCode and Codex on one workspace, each with its own model provider. See README.md.
+# To push, or clone a private repository, add `github: env/GITHUB_TOKEN` to the `services:` of the egress profile.
 secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
 
+providers:                      # one account each; an agent names the one it uses
+  claude: { type: anthropic, credential: { method: oauth } }    # a Claude subscription: sign in from Claude Code (/login)
+  go: { type: opencode-go, credential: env/OPENCODE_API_KEY }   # the key of an OpenCode Go subscription
+  chatgpt: { type: openai, credential: { method: oauth } }      # a ChatGPT sign-in: Codex's own screen, Sign in with Device Code
+
 egress:
-  claude:                       # everything not allowed here is denied
-    allow: [github.com]         # the clone of a public repository
-    services:
-      claude: { credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
-  opencode:
-    allow: [github.com, models.opencode.ai]       # the clone, and OpenCode's model list
-    services:
-      opencode: env/OPENCODE_API_KEY              # the key of an OpenCode Go (or Console) workspace
-  codex:
-    allow: [github.com]
-    services:
-      chatgpt: { credential: { method: oauth } }  # a ChatGPT sign-in: Codex's own screen, Sign in with Device Code
+  default:                      # everything not allowed here is denied, but each agent's own provider
+    allow:
+      - github.com              # the clone of a public repository
+      - models.opencode.ai      # OpenCode's model list
 
 workspaces:
   repo:
@@ -23,13 +20,14 @@ workspaces:
 agents:
   claude:
     harness: claude-code
-    egress: claude
+    provider: claude
     workspaces: [repo]
   opencode:
     harness: opencode
-    egress: opencode
+    provider: go
+    model: glm-5.4
     workspaces: [repo]
   codex:
     harness: codex
-    egress: codex
+    provider: chatgpt
     workspaces: [repo]
