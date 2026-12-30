@@ -45,7 +45,9 @@ egzo project up
 egzo agent spawn claude --attach    # sign in with /login; Ctrl-] detaches
 ```
 
-In a repository of your own, `egzo project wizard` asks a few questions and writes a file like it.
+For a project of your own, the hub's **New project** page writes the first files
+([quick start](https://github.com/egzo-ai/egzo/blob/main/docs/quick-start.md)). Without a hub, start from the file in
+[Local operations](https://github.com/egzo-ai/egzo/blob/main/docs/local-operations.md).
 
 ## 3. Optional: a hub
 
