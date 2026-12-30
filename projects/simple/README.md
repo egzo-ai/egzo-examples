@@ -1,7 +1,7 @@
 # One Claude Code agent
 
-One Claude Code agent in a sandbox, on a clone of egzo's own repository. It is close to what `egzo project wizard` writes in a
-repository of yours; the differences are the repository, and `github.com` allowed so the agent can fetch from it.
+One Claude Code agent in a sandbox, on a clone of egzo's own repository, with `github.com` allowed so the agent can fetch from it. For
+a repository of yours, change its address in `egzo.yaml`.
 
 ```sh
 cd projects/simple
