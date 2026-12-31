@@ -1,0 +1,42 @@
+# The operator pattern: an agent that looks after your other egzo projects. It reads their files, and changes this machine
+# only through jobs that you approve. See README.md.
+secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
+
+hub: http://localhost:8080                  # required: jobs are approved in the hub
+
+providers:
+  claude: { type: anthropic, credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+
+egress:
+  default:                      # the agent: no ssh here, so it cannot reach the host by itself
+    allow: [github.com]         # egzo's repository, for its documentation
+  host:                         # the jobs only
+    ssh:
+      host:                     # what a job types: ssh host
+        host: 172.17.0.1        # this machine, seen from Docker's default bridge; or its LAN address. Never 127.0.0.1
+        user: CHANGE-ME         # the account that runs `egzo project up` for your projects
+        key: env/OPERATOR_SSH_KEY                                       # stays in the proxy: no agent or job sees it
+        host_key: SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA    # ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+
+workspaces:
+  egzo:                         # the documentation of the project file
+    git: { url: "https://github.com/egzo-ai/egzo.git" }
+  jobs:                         # the scripts a job request starts from
+    volume: ./jobs
+  # Your projects: the directory of each egzo.yaml. Move its .env out first (README.md): the agent reads all that is here.
+  simple:
+    volume: ../simple
+
+jobs:
+  host:                         # a script on this machine, once, after you approve it
+    image: ghcr.io/egzo-ai/egzo-harness-claude-code:latest     # the agent's own image: it has an ssh client
+    egress: host
+    timeout: 30m                # an `up` can build images
+
+agents:
+  operator:
+    harness: claude-code
+    provider: claude
+    prompt: ./prompts/operator.md           # lists the projects too: keep it in step with workspaces:
+    jobs: [host]
+    workspaces: [egzo, "jobs:ro", "simple:ro"]                  # :ro, so that a job is the only way to change a project
