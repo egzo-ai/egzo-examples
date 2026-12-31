@@ -1,0 +1,49 @@
+# Working on egzo itself: Claude Code agents on egzo's repository, with its build tools. See README.md.
+secret_key: env/EGZO_PROJECT_SECRET_KEY     # seals what egzo keeps at rest; env/ is the environment or .env
+
+# hub: http://localhost:8080                # uncomment to link this project to a hub; `spawns:` below needs one
+
+local_ports: { bind: 127.0.0.1 }            # where an agent can open its `ports:`: this machine only
+
+providers:
+  claude: { type: anthropic, credential: { method: oauth } }   # a Claude subscription: sign in from Claude Code (/login)
+
+egress:
+  default:
+    allow: ["*"]                # any host over HTTPS: Go modules, npm, PyPI, container registries, documentation
+    # services:
+    #   github: env/GITHUB_TOKEN                 # to push and open pull requests: a GitHub token, in .env
+
+workspaces:
+  egzo:                         # a worktree for each agent, on a branch of its own, in one shared clone
+    git: { url: "https://github.com/egzo-ai/egzo.git", branch: main }   # or your fork
+  egzo-clone:                   # the same repository, a full clone for each agent: faster under Kata
+    extends: egzo
+    git: { layout: clone }
+  scratchpad: {}                # a directory every agent shares: plans, notes, files to hand over
+
+agents:
+  .base:                        # a name with a dot is only there to be extended
+    harness: claude-code
+    provider: claude
+    build: ./agent              # the stock image, with Go, make, shellcheck and gh
+    spawns: [claude, claude-vm] # an agent can start others and give them work
+    settings:                   # Claude Code's settings: the sandbox is the limit, so it does not ask before each command
+      permissions: { defaultMode: bypassPermissions }
+      skipDangerousModePermissionPrompt: true
+
+  claude:                       # a container: code, reviews, unit tests
+    extends: .base
+    resources: { cpus: 2, memory: 4g }
+    workspaces: [egzo, scratchpad]
+
+  claude-vm:                    # a Kata VM with Docker inside: builds the images, runs the specs and the hub
+    extends: .base
+    runtime: { name: kata, disk: 30GB }
+    resources: { cpus: 4, memory: 8g }
+    drop_capabilities: false    # this and the two lines below let the Docker daemon start. They stay in the VM:
+    cap_add: [SYS_ADMIN, NET_ADMIN, SYS_PTRACE]   # never use them without `runtime: kata`
+    security_opt: [seccomp=unconfined, apparmor=unconfined, systempaths=unconfined]
+    workspaces: [egzo-clone, scratchpad]
+    ports:
+      web: "8080/http"          # a hub the agent runs, to look at in your browser
