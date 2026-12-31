@@ -1,2 +1,0 @@
-# setup.sh copies the CLI here for the image build, and removes it when the build is done.
-harness/egzo
