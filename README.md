@@ -15,7 +15,6 @@ cd egzo-examples
 | [`projects/multi-providers`](projects/multi-providers) | Claude Code, OpenCode and Codex in one project |
 | [`projects/docker-in-docker`](projects/docker-in-docker) | an agent that runs Docker, with sysbox |
 | [`hub/caddy-dex-github`](hub/caddy-dex-github) | a hub for a team: Caddy, Dex, sign in with GitHub |
-| [`hub/egzo-in-egzo`](hub/egzo-in-egzo) | a hub, and a project, inside one agent sandbox |
 
 Each example has a short README with the exact commands. The projects clone egzo's own repository, so the agents have
 something to work on; each `egzo.yaml` says where to put your own.
