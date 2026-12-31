@@ -14,6 +14,7 @@ cd egzo-examples
 | [`projects/simple`](projects/simple) | one Claude Code agent |
 | [`projects/multi-providers`](projects/multi-providers) | Claude Code, OpenCode and Codex in one project |
 | [`projects/docker-in-docker`](projects/docker-in-docker) | an agent that runs Docker, with sysbox |
+| [`projects/egzo-in-egzo`](projects/egzo-in-egzo) | working on egzo itself: a shared image with its build tools, a container and a Kata VM with Docker |
 | [`hub/caddy-dex-github`](hub/caddy-dex-github) | a hub for a team: Caddy, Dex, sign in with GitHub |
 
 Each example has a short README with the exact commands. The projects clone egzo's own repository, so the agents have
